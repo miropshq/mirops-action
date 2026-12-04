@@ -1,0 +1,107 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: latest
+        uses: ./
+        with:
+          install-only: true
+      - name: The CLI is on the PATH
+        shell: bash
+        env:
+          VERSION: ${{ steps.latest.outputs.version }}
+        run: |
+          mirops --version
+          test -n "$VERSION"
+      - id: pinned
+        uses: ./
+        with:
+          version: 0.3.0
+          install-only: true
+      - name: A pinned version installs that version
+        shell: bash
+        env:
+          VERSION: ${{ steps.pinned.outputs.version }}
+        run: test "$VERSION" = v0.3.0
+
+  scan:
+    name: Scan (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      # The fixture report is a real ClusterMirror from minikube; let its age pass.
+      MIROPS_MAX_MIRROR_AGE: 876000h
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: blocked
+        uses: ./
+        continue-on-error: true
+        with:
+          version: 0.3.0
+          source: test/fixtures/default.mirops
+          file: test/fixtures/k8s-blocked
+          namespace: payments
+          enforce: true
+
+      - id: report-only
+        uses: ./
+        with:
+          version: 0.3.0
+          source: test/fixtures/default.mirops
+          file: test/fixtures/k8s-blocked
+          namespace: payments
+
+      - id: safe
+        uses: ./
+        with:
+          version: 0.3.0
+          source: test/fixtures/default.mirops
+          file: test/fixtures/k8s-safe
+          namespace: payments
+          enforce: true
+
+      - id: stale
+        uses: ./
+        continue-on-error: true
+        with:
+          version: 0.3.0
+          source: test/fixtures/default.mirops
+          file: test/fixtures/k8s-safe
+          max-mirror-age: 1h
+
+      - name: Each scan ended as expected
+        if: always()
+        shell: bash
+        env:
+          BLOCKED: ${{ steps.blocked.outputs.exit-code }}/${{ steps.blocked.outcome }}
+          REPORT_ONLY: ${{ steps.report-only.outputs.exit-code }}/${{ steps.report-only.outcome }}
+          SAFE: ${{ steps.safe.outputs.exit-code }}/${{ steps.safe.outcome }}
+          STALE: ${{ steps.stale.outputs.exit-code }}/${{ steps.stale.outcome }}
+        run: |
+          fail=0
+          check() { if [ "$2" = "$3" ]; then echo "ok   $1: $2"; else echo "FAIL $1: got $2, want $3"; fail=1; fi; }
+          check "breaks something, enforced" "$BLOCKED" "1/failure"
+          check "breaks something, report only" "$REPORT_ONLY" "0/success"
+          check "safe change, enforced" "$SAFE" "0/success"
+          check "stale mirror" "$STALE" "2/failure"
+          exit "$fail"
