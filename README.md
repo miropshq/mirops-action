@@ -5,7 +5,7 @@ Check a deploy against the live mirror of your Kubernetes cluster, in GitHub Act
 The action installs the [mirops CLI](https://github.com/miropshq/mirops-cli) (checksum verified) and runs `mirops scan` with the inputs you give it. All the logic is the CLI's: it reads the [ClusterMirror](https://github.com/miropshq/mirops) report the operator publishes, lays your change over it, and fails the step only when the change would break something. It never talks to the cluster.
 
 ```yaml
-- uses: miropshq/mirops-action@v1
+- uses: miropshq/mirops-action@v0
   with:
     source: s3://my-reports/prod/default.mirops
     file: deploy/
@@ -32,7 +32,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.MIROPS_ROLE_ARN }}   # s3:GetObject on the report
           aws-region: us-east-1
-      - uses: miropshq/mirops-action@v1
+      - uses: miropshq/mirops-action@v0
         with:
           source: s3://my-reports/prod/default.mirops
           file: deploy/
@@ -73,7 +73,7 @@ steps:
       client-id: ${{ vars.AZURE_CLIENT_ID }}
       tenant-id: ${{ vars.AZURE_TENANT_ID }}
       subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-  - uses: miropshq/mirops-action@v1
+  - uses: miropshq/mirops-action@v0
     with:
       source: azure://myaccount/reports/default.mirops
       file: deploy/
@@ -92,7 +92,7 @@ On a runner that runs in AWS (EC2, or EKS with IRSA or Pod Identity) or in Azure
 - run: helm template payments ./chart > rendered.yaml
 # or: kustomize build overlays/prod > rendered.yaml
 # or: terraform show -json plan.out > rendered.json
-- uses: miropshq/mirops-action@v1
+- uses: miropshq/mirops-action@v0
   with:
     source: s3://my-reports/prod/default.mirops
     file: rendered.yaml
@@ -103,7 +103,7 @@ On a runner that runs in AWS (EC2, or EKS with IRSA or Pod Identity) or in Azure
 Or install only and pipe it yourself:
 
 ```yaml
-- uses: miropshq/mirops-action@v1
+- uses: miropshq/mirops-action@v0
   with:
     install-only: true
 - run: helm template payments ./chart | mirops scan -f - -n payments --enforce
@@ -116,7 +116,7 @@ Or install only and pipe it yourself:
 With upgrade analysis on in the operator, gate a Kubernetes upgrade on its verdict:
 
 ```yaml
-- uses: miropshq/mirops-action@v1
+- uses: miropshq/mirops-action@v0
   with:
     source: s3://my-reports/prod/default.mirops
     upgrade: true
