@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reports-worker
+  namespace: payments
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: reports-worker}
+  template:
+    metadata:
+      labels: {app: reports-worker}
+    spec:
+      containers:
+        - name: worker
+          image: nginx:1.27-alpine
+          volumeMounts: [{name: data, mountPath: /var/lib/payments}]
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: payments-db-data}

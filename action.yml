@@ -1,0 +1,94 @@
+name: Mirops scan
+description: Check a deploy against the live mirror of your Kubernetes cluster and block it when it would break something running.
+author: miropshq
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  version:
+    description: mirops CLI version to install, such as 0.3.0 or v0.3.0. Defaults to the latest release.
+    required: false
+    default: latest
+  install-only:
+    description: Only install the CLI and add it to the PATH; don't run a scan.
+    required: false
+    default: "false"
+  source:
+    description: The ClusterMirror report (<name>.mirops) — a path, file://, s3://, azure:// or http(s):// URL. Required unless MIROPS_SOURCE is set.
+    required: false
+  file:
+    description: What you're about to apply — a manifest file, a directory, or a Terraform plan in JSON. Runs the impact check.
+    required: false
+  namespace:
+    description: Namespaces to show the state of and, with file, the only ones the change is judged in — one, a comma-separated list, or all.
+    required: false
+  upgrade:
+    description: Run the upgrade check (needs upgrade-source).
+    required: false
+  upgrade-source:
+    description: The UpgradeAnalysis report (<name>.mirops) to gate on.
+    required: false
+  enforce:
+    description: Fail the step (exit 1) when a check blocks.
+    required: false
+  enforce-level:
+    description: Minimum upgrade decision that blocks — critical (default) or warning.
+    required: false
+  max-mirror-age:
+    description: Oldest mirror report the impact check accepts, such as 1h (the CLI default) or 30m.
+    required: false
+  output:
+    description: Output format — table (default) or json.
+    required: false
+  working-directory:
+    description: Directory to run the scan in; relative paths in source and file are read from here.
+    required: false
+    default: .
+  summary:
+    description: Write the scan output to the job summary.
+    required: false
+    default: "true"
+
+outputs:
+  exit-code:
+    description: The scan's exit code — 0 passed, 1 a check blocked (with enforce), 2 it couldn't evaluate. Empty with install-only.
+    value: ${{ steps.scan.outputs.exit-code }}
+  version:
+    description: The installed mirops CLI version, such as v0.3.0.
+    value: ${{ steps.install.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install mirops CLI
+      id: install
+      shell: bash
+      env:
+        MIROPS_ACTION_VERSION: ${{ inputs.version }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/install.sh"
+
+    - name: mirops scan
+      id: scan
+      if: inputs.install-only != 'true'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        IN_SOURCE: ${{ inputs.source }}
+        IN_FILE: ${{ inputs.file }}
+        IN_NAMESPACE: ${{ inputs.namespace }}
+        IN_UPGRADE: ${{ inputs.upgrade }}
+        IN_UPGRADE_SOURCE: ${{ inputs.upgrade-source }}
+        IN_ENFORCE: ${{ inputs.enforce }}
+        IN_ENFORCE_LEVEL: ${{ inputs.enforce-level }}
+        IN_MAX_MIRROR_AGE: ${{ inputs.max-mirror-age }}
+        IN_OUTPUT: ${{ inputs.output }}
+        IN_SUMMARY: ${{ inputs.summary }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/scan.sh"
+
+    - name: Fail when the scan didn't pass
+      if: inputs.install-only != 'true' && steps.scan.outputs.exit-code != '0'
+      shell: bash
+      env:
+        RC: ${{ steps.scan.outputs.exit-code }}
+      run: exit "${RC:-2}"

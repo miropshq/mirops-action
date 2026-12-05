@@ -1,0 +1,330 @@
+{
+  "kind": "ClusterMirror",
+  "generatedAt": "2026-12-03T01:58:35Z",
+  "mirror": "default",
+  "clusterVersion": "v1.35.1",
+  "upgrade": {
+    "enabled": false
+  },
+  "summary": {
+    "components": 15,
+    "edges": 11,
+    "atRisk": 2,
+    "namespaces": 5,
+    "namespacesAtRisk": 1
+  },
+  "pods": {
+    "total": 10,
+    "notReady": 1,
+    "restarts": 0
+  },
+  "atRisk": [
+    {
+      "id": "Deployment/payments/payments-db",
+      "kind": "Deployment",
+      "name": "payments-db",
+      "namespace": "payments",
+      "status": "Down",
+      "risk": 70,
+      "dependents": [
+        "Service/payments/payments-db"
+      ]
+    },
+    {
+      "id": "PVC/payments/payments-db-data",
+      "kind": "PVC",
+      "name": "payments-db-data",
+      "namespace": "payments",
+      "status": "Pending",
+      "risk": 50,
+      "dependents": [
+        "Deployment/payments/payments-db",
+        "Service/payments/payments-db"
+      ]
+    }
+  ],
+  "risk": {
+    "byNamespace": [
+      {
+        "namespace": "cluster-scoped",
+        "risk": 0,
+        "components": 1,
+        "atRisk": 0
+      },
+      {
+        "namespace": "mirops",
+        "risk": 0,
+        "components": 4,
+        "atRisk": 0
+      },
+      {
+        "namespace": "payments",
+        "risk": 70,
+        "components": 3,
+        "atRisk": 2
+      },
+      {
+        "namespace": "kube-system",
+        "risk": 0,
+        "components": 6,
+        "atRisk": 0
+      },
+      {
+        "namespace": "default",
+        "risk": 0,
+        "components": 1,
+        "atRisk": 0
+      }
+    ]
+  },
+  "workloads": {
+    "nodes": [
+      {
+        "name": "mirops-demo",
+        "status": "Ready"
+      }
+    ],
+    "deployments": [
+      {
+        "namespace": "mirops",
+        "name": "mirops-controller-manager",
+        "readyReplicas": 1,
+        "desiredReplicas": 1
+      },
+      {
+        "namespace": "mirops",
+        "name": "mirops-remediation-manager",
+        "readyReplicas": 1,
+        "desiredReplicas": 1
+      },
+      {
+        "namespace": "payments",
+        "name": "payments-db",
+        "readyReplicas": 0,
+        "desiredReplicas": 1,
+        "pods": [
+          {
+            "name": "payments-db-85bc7d4446-hdqvl",
+            "reason": "Pending",
+            "restarts": 0
+          }
+        ]
+      },
+      {
+        "namespace": "kube-system",
+        "name": "coredns",
+        "readyReplicas": 1,
+        "desiredReplicas": 1
+      }
+    ],
+    "statefulsets": [],
+    "daemonsets": [],
+    "jobs": [],
+    "pvcs": [
+      {
+        "namespace": "payments",
+        "name": "payments-db-data",
+        "storageClass": "does-not-exist",
+        "phase": "Pending"
+      }
+    ],
+    "barePods": [
+      {
+        "namespace": "kube-system",
+        "name": "storage-provisioner",
+        "status": "Running"
+      }
+    ]
+  },
+  "issues": [
+    "pod payments/payments-db-85bc7d4446-hdqvl: Pending (restarts: 0)"
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "Node/mirops-demo",
+        "kind": "Node",
+        "name": "mirops-demo",
+        "type": "infra",
+        "status": "Ready",
+        "risk": 0
+      },
+      {
+        "id": "Deployment/mirops/mirops-controller-manager",
+        "kind": "Deployment",
+        "name": "mirops-controller-manager",
+        "namespace": "mirops",
+        "type": "workload",
+        "status": "Healthy",
+        "risk": 0
+      },
+      {
+        "id": "Deployment/mirops/mirops-remediation-manager",
+        "kind": "Deployment",
+        "name": "mirops-remediation-manager",
+        "namespace": "mirops",
+        "type": "workload",
+        "status": "Healthy",
+        "risk": 0
+      },
+      {
+        "id": "Deployment/payments/payments-db",
+        "kind": "Deployment",
+        "name": "payments-db",
+        "namespace": "payments",
+        "type": "workload",
+        "status": "Down",
+        "risk": 70
+      },
+      {
+        "id": "Deployment/kube-system/coredns",
+        "kind": "Deployment",
+        "name": "coredns",
+        "namespace": "kube-system",
+        "type": "workload",
+        "status": "Healthy",
+        "risk": 0
+      },
+      {
+        "id": "DaemonSet/kube-system/kube-proxy",
+        "kind": "DaemonSet",
+        "name": "kube-proxy",
+        "namespace": "kube-system",
+        "type": "workload",
+        "status": "Healthy",
+        "risk": 0
+      },
+      {
+        "id": "Pod/kube-system/storage-provisioner",
+        "kind": "Pod",
+        "name": "storage-provisioner",
+        "namespace": "kube-system",
+        "type": "workload",
+        "status": "Running",
+        "risk": 0
+      },
+      {
+        "id": "Service/mirops/mirops-controller-manager-metrics-service",
+        "kind": "Service",
+        "name": "mirops-controller-manager-metrics-service",
+        "namespace": "mirops",
+        "type": "network",
+        "risk": 0
+      },
+      {
+        "id": "Service/mirops/mirops-reports",
+        "kind": "Service",
+        "name": "mirops-reports",
+        "namespace": "mirops",
+        "type": "network",
+        "risk": 0
+      },
+      {
+        "id": "Service/payments/payments-db",
+        "kind": "Service",
+        "name": "payments-db",
+        "namespace": "payments",
+        "type": "network",
+        "risk": 42
+      },
+      {
+        "id": "Service/default/kubernetes",
+        "kind": "Service",
+        "name": "kubernetes",
+        "namespace": "default",
+        "type": "network",
+        "risk": 0
+      },
+      {
+        "id": "Service/kube-system/kube-dns",
+        "kind": "Service",
+        "name": "kube-dns",
+        "namespace": "kube-system",
+        "type": "network",
+        "risk": 0
+      },
+      {
+        "id": "PVC/payments/payments-db-data",
+        "kind": "PVC",
+        "name": "payments-db-data",
+        "namespace": "payments",
+        "type": "storage",
+        "status": "Pending",
+        "risk": 50
+      },
+      {
+        "id": "ConfigMap/kube-system/coredns",
+        "kind": "ConfigMap",
+        "name": "coredns",
+        "namespace": "kube-system",
+        "type": "config",
+        "risk": 0
+      },
+      {
+        "id": "ConfigMap/kube-system/kube-proxy",
+        "kind": "ConfigMap",
+        "name": "kube-proxy",
+        "namespace": "kube-system",
+        "type": "config",
+        "risk": 0
+      }
+    ],
+    "edges": [
+      {
+        "from": "Service/mirops/mirops-controller-manager-metrics-service",
+        "to": "Deployment/mirops/mirops-controller-manager",
+        "type": "selects"
+      },
+      {
+        "from": "Service/mirops/mirops-reports",
+        "to": "Deployment/mirops/mirops-controller-manager",
+        "type": "selects"
+      },
+      {
+        "from": "Service/payments/payments-db",
+        "to": "Deployment/payments/payments-db",
+        "type": "selects"
+      },
+      {
+        "from": "Service/kube-system/kube-dns",
+        "to": "Deployment/kube-system/coredns",
+        "type": "selects"
+      },
+      {
+        "from": "Deployment/mirops/mirops-controller-manager",
+        "to": "Node/mirops-demo",
+        "type": "runs-on"
+      },
+      {
+        "from": "Deployment/mirops/mirops-remediation-manager",
+        "to": "Node/mirops-demo",
+        "type": "runs-on"
+      },
+      {
+        "from": "Deployment/payments/payments-db",
+        "to": "PVC/payments/payments-db-data",
+        "type": "uses-storage"
+      },
+      {
+        "from": "Deployment/kube-system/coredns",
+        "to": "ConfigMap/kube-system/coredns",
+        "type": "uses-config"
+      },
+      {
+        "from": "Deployment/kube-system/coredns",
+        "to": "Node/mirops-demo",
+        "type": "runs-on"
+      },
+      {
+        "from": "DaemonSet/kube-system/kube-proxy",
+        "to": "ConfigMap/kube-system/kube-proxy",
+        "type": "uses-config"
+      },
+      {
+        "from": "DaemonSet/kube-system/kube-proxy",
+        "to": "Node/mirops-demo",
+        "type": "runs-on"
+      }
+    ]
+  }
+}

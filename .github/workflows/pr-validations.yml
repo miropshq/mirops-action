@@ -1,0 +1,188 @@
+name: CI - Feature / PR (validate)
+
+# Validation-only pipeline. Runs on every PR targeting main. It never tags or
+# releases — it only proves the action works so a green check means the PR is safe to merge.
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  # ─── Lint ─────────────────────────────────────────────────────────────────────
+  validate:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ShellCheck the scripts
+        run: shellcheck scripts/*.sh
+
+  # ─── Preview next release version (dry run — no tag, no release) ────────────────
+  # Runs semantic-release in --dry-run: it computes the version that merging this PR
+  # would publish and prints it, but does NOT create a tag, release, or bump anything.
+  # The result shows in the job summary so you can see the next version before merging.
+  preview-version:
+    name: Preview release version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # semantic-release needs full history + tags
+          ref: ${{ github.head_ref }}
+
+      - name: Compute next version (dry run)
+        id: sr
+        uses: cycjimmy/semantic-release-action@v4
+        with:
+          dry_run: true             # never publishes — analysis only
+          branches: ${{ github.head_ref }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Report next version
+        run: |
+          if [ "${{ steps.sr.outputs.new_release_published }}" = "true" ]; then
+            echo "### 🔖 Merging this PR would publish **v${{ steps.sr.outputs.new_release_version }}**" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### 🔖 No release — no releasable commits (docs/chore/etc. only)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # ─── Install on every runner the CLI is published for ─────────────────────────
+  install:
+    name: Install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: latest
+        uses: ./
+        with:
+          install-only: true
+
+      - name: The CLI is on the PATH
+        shell: bash
+        env:
+          VERSION: ${{ steps.latest.outputs.version }}
+        run: |
+          mirops --version
+          test -n "$VERSION"
+
+      - id: pinned
+        uses: ./
+        with:
+          version: 0.3.0
+          install-only: true
+
+      - name: A pinned version installs that version
+        shell: bash
+        env:
+          VERSION: ${{ steps.pinned.outputs.version }}
+        run: test "$VERSION" = v0.3.0
+
+  # ─── Scan a real ClusterMirror report ──────────────────────────────────────────
+  # test/fixtures/default.mirops is a real report from minikube (the "Try it locally"
+  # scenario: payments-db-data is Pending). Each case checks the exit code and the outcome.
+  scan:
+    name: Scan (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      MIROPS_MAX_MIRROR_AGE: 876000h   # let the fixture's age pass
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: blocked
+        uses: ./
+        continue-on-error: true
+        with:
+          version: 0.3.0
+          source: test/fixtures/default.mirops
+          file: test/fixtures/k8s-blocked
+          namespace: payments
+          enforce: true
+
+      - id: report-only
+        uses: ./
+        with:
+          version: 0.3.0
+          source: test/fixtures/default.mirops
+          file: test/fixtures/k8s-blocked
+          namespace: payments
+
+      - id: safe
+        uses: ./
+        with:
+          version: 0.3.0
+          source: test/fixtures/default.mirops
+          file: test/fixtures/k8s-safe
+          namespace: payments
+          enforce: true
+
+      - id: stale
+        uses: ./
+        continue-on-error: true
+        with:
+          version: 0.3.0
+          source: test/fixtures/default.mirops
+          file: test/fixtures/k8s-safe
+          max-mirror-age: 1h
+
+      - name: Each scan ended as expected
+        if: always()
+        shell: bash
+        env:
+          BLOCKED: ${{ steps.blocked.outputs.exit-code }}/${{ steps.blocked.outcome }}
+          REPORT_ONLY: ${{ steps.report-only.outputs.exit-code }}/${{ steps.report-only.outcome }}
+          SAFE: ${{ steps.safe.outputs.exit-code }}/${{ steps.safe.outcome }}
+          STALE: ${{ steps.stale.outputs.exit-code }}/${{ steps.stale.outcome }}
+        run: |
+          fail=0
+          check() { if [ "$2" = "$3" ]; then echo "ok   $1: $2"; else echo "FAIL $1: got $2, want $3"; fail=1; fi; }
+          check "breaks something, enforced" "$BLOCKED" "1/failure"
+          check "breaks something, report only" "$REPORT_ONLY" "0/success"
+          check "safe change, enforced" "$SAFE" "0/success"
+          check "stale mirror" "$STALE" "2/failure"
+          exit "$fail"
+
+  # ─── Notify ───────────────────────────────────────────────────────────────────
+  notify:
+    name: Notify
+    runs-on: ubuntu-latest
+    needs: [install, scan]
+    if: always()
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      STATUS: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && 'failure' || 'success' }}
+    steps:
+      - name: Notify Slack
+        if: ${{ env.SLACK_WEBHOOK_URL != '' }}
+        uses: slackapi/slack-github-action@v4.0.0
+        with:
+          webhook: ${{ env.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload: |
+            {
+              "text": "${{ github.workflow }} ${{ env.STATUS }} for ${{ github.repository }}",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*${{ github.workflow }}* — *${{ env.STATUS }}*\n`${{ github.repository }}` · `${{ github.ref_name }}` · `${{ github.sha }}`\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow run>"
+                  }
+                }
+              ]
+            }
