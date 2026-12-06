@@ -1,7 +1,9 @@
-# mirops-action
+# Mirops GitHub Action
 
 [![Release](https://img.shields.io/github/v/release/miropshq/mirops-action)](https://github.com/miropshq/mirops-action/releases/latest)
-[![Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
+> **Block the deploy that would break something running.**
 
 Check a deploy against the live mirror of your Kubernetes cluster, in GitHub Actions — and block it when it would break something running.
 
