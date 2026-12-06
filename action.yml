@@ -1,9 +1,9 @@
-name: Mirops scan
+name: Mirops action
 description: Check a deploy against the live mirror of your Kubernetes cluster and block it when it would break something running.
 author: miropshq
 branding:
   icon: shield
-  color: purple
+  color: blue
 
 inputs:
   version:
