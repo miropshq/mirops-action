@@ -1,16 +1,59 @@
 # mirops-action
 
+[![Release](https://img.shields.io/github/v/release/miropshq/mirops-action)](https://github.com/miropshq/mirops-action/releases/latest)
+[![Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 Check a deploy against the live mirror of your Kubernetes cluster, in GitHub Actions — and block it when it would break something running.
 
 The action installs the [mirops CLI](https://github.com/miropshq/mirops-cli) (checksum verified) and runs `mirops scan` with the inputs you give it. All the logic is the CLI's: it reads the [ClusterMirror](https://github.com/miropshq/mirops) report the operator publishes, lays your change over it, and fails the step only when the change would break something. It never talks to the cluster.
 
+## Usage
+
+`@v0` is always the latest v0 release — today **v0.1.0** — and moves to each new one, so you get fixes
+without touching your workflow. To stay on one version, pin it: `@v0.1.0`, or a full commit SHA.
+
+The report can live in Amazon S3 or Azure Blob Storage; the job reads it with its own credentials,
+through OIDC — no stored keys.
+
+**Amazon S3**
+
 ```yaml
-- uses: miropshq/mirops-action@v0
-  with:
-    source: s3://my-reports/prod/default.mirops
-    file: deploy/
-    namespace: payments
-    enforce: true
+permissions:
+  contents: read
+  id-token: write                                  # OIDC
+steps:
+  - uses: actions/checkout@v4
+  - uses: aws-actions/configure-aws-credentials@v4
+    with:
+      role-to-assume: ${{ vars.MIROPS_ROLE_ARN }}  # s3:GetObject on the report
+      aws-region: us-east-1
+  - uses: miropshq/mirops-action@v0
+    with:
+      source: s3://my-reports/prod/default.mirops
+      file: deploy/
+      namespace: payments
+      enforce: true
+```
+
+**Azure Blob Storage**
+
+```yaml
+permissions:
+  contents: read
+  id-token: write                                  # OIDC
+steps:
+  - uses: actions/checkout@v4
+  - uses: azure/login@v2
+    with:
+      client-id: ${{ vars.AZURE_CLIENT_ID }}       # Storage Blob Data Reader on the report
+      tenant-id: ${{ vars.AZURE_TENANT_ID }}
+      subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  - uses: miropshq/mirops-action@v0
+    with:
+      source: azure://myaccount/reports/default.mirops
+      file: deploy/
+      namespace: payments
+      enforce: true
 ```
 
 When a check blocks, the step fails, each `✗ BLOCK` shows as an annotation on the pull request, and the scan output lands in the job summary.
@@ -59,26 +102,6 @@ Without `enforce`, the same step reports what it finds and never fails — a goo
 | `azure://<account>/<container>/<blob>` | `azure://myaccount/reports/default.mirops` | `DefaultAzureCredential`: `azure/login`, a managed or workload identity on a self-hosted runner, or `AZURE_*` variables. Needs read on the blob (Storage Blob Data Reader). |
 | `http(s)://…` | `http://mirops-reports.mirops:8084/reports/default.mirops?kind=ClusterMirror` | None — the operator's report service, reachable only from a runner inside the cluster. |
 | a path | `./default.mirops` | None — a report an earlier step downloaded. |
-
-### Azure with OIDC
-
-```yaml
-permissions:
-  contents: read
-  id-token: write
-steps:
-  - uses: actions/checkout@v4
-  - uses: azure/login@v2
-    with:
-      client-id: ${{ vars.AZURE_CLIENT_ID }}
-      tenant-id: ${{ vars.AZURE_TENANT_ID }}
-      subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-  - uses: miropshq/mirops-action@v0
-    with:
-      source: azure://myaccount/reports/default.mirops
-      file: deploy/
-      enforce: true
-```
 
 ### Self-hosted runner in the cloud
 
