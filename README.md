@@ -9,8 +9,9 @@ The action installs the [mirops CLI](https://github.com/miropshq/mirops-cli) (ch
 
 ## Usage
 
-`@v0` is always the latest v0 release — today **v0.1.0** — and moves to each new one, so you get fixes
-without touching your workflow. To stay on one version, pin it: `@v0.1.0`, or a full commit SHA.
+The current version is **v0.1.0**. The examples pin it, `@v0.1.0`. To get every new v0 release without
+touching your workflow, use `@v0` instead — it moves to each one. For the strictest policies, pin a full
+commit SHA.
 
 The report can live in Amazon S3 or Azure Blob Storage; the job reads it with its own credentials,
 through OIDC — no stored keys.
@@ -27,7 +28,7 @@ steps:
     with:
       role-to-assume: ${{ vars.MIROPS_ROLE_ARN }}  # s3:GetObject on the report
       aws-region: us-east-1
-  - uses: miropshq/mirops-action@v0
+  - uses: miropshq/mirops-action@v0.1.0
     with:
       source: s3://my-reports/prod/default.mirops
       file: deploy/
@@ -48,7 +49,7 @@ steps:
       client-id: ${{ vars.AZURE_CLIENT_ID }}       # Storage Blob Data Reader on the report
       tenant-id: ${{ vars.AZURE_TENANT_ID }}
       subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-  - uses: miropshq/mirops-action@v0
+  - uses: miropshq/mirops-action@v0.1.0
     with:
       source: azure://myaccount/reports/default.mirops
       file: deploy/
@@ -75,7 +76,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.MIROPS_ROLE_ARN }}   # s3:GetObject on the report
           aws-region: us-east-1
-      - uses: miropshq/mirops-action@v0
+      - uses: miropshq/mirops-action@v0.1.0
         with:
           source: s3://my-reports/prod/default.mirops
           file: deploy/
@@ -115,7 +116,7 @@ On a runner that runs in AWS (EC2, or EKS with IRSA or Pod Identity) or in Azure
 - run: helm template payments ./chart > rendered.yaml
 # or: kustomize build overlays/prod > rendered.yaml
 # or: terraform show -json plan.out > rendered.json
-- uses: miropshq/mirops-action@v0
+- uses: miropshq/mirops-action@v0.1.0
   with:
     source: s3://my-reports/prod/default.mirops
     file: rendered.yaml
@@ -126,7 +127,7 @@ On a runner that runs in AWS (EC2, or EKS with IRSA or Pod Identity) or in Azure
 Or install only and pipe it yourself:
 
 ```yaml
-- uses: miropshq/mirops-action@v0
+- uses: miropshq/mirops-action@v0.1.0
   with:
     install-only: true
 - run: helm template payments ./chart | mirops scan -f - -n payments --enforce
@@ -139,7 +140,7 @@ Or install only and pipe it yourself:
 With upgrade analysis on in the operator, gate a Kubernetes upgrade on its verdict:
 
 ```yaml
-- uses: miropshq/mirops-action@v0
+- uses: miropshq/mirops-action@v0.1.0
   with:
     source: s3://my-reports/prod/default.mirops
     upgrade: true
