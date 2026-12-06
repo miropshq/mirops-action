@@ -33,6 +33,13 @@ while IFS= read -r line; do
   esac
 done < "$out"
 
+# Exit 2 (or anything but 0 and 1): the CLI couldn't evaluate the change. Surface its reason — the
+# first "Error: …" line — as an annotation, so it shows on the run and the pull request.
+if [ "$rc" != 0 ] && [ "$rc" != 1 ]; then
+  reason="$(grep -m1 '^Error: ' "$out" | sed 's/^Error: //')"
+  echo "::error title=mirops couldn't evaluate the change::$(escape "${reason:-mirops scan exited ${rc} — see the scan output}")"
+fi
+
 if [ "${IN_SUMMARY:-true}" = "true" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   case "$rc" in
     0) title="✅ mirops: passed" ;;

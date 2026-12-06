@@ -11,7 +11,7 @@ The action installs the [mirops CLI](https://github.com/miropshq/mirops-cli) (ch
 
 ## Usage
 
-The current version is **v0.1.0**. The examples pin it, `@v0.1.0`. To get every new v0 release without
+The current version is **v0.1.1**. The examples pin it, `@v0.1.1`. To get every new v0 release without
 touching your workflow, use `@v0` instead — it moves to each one. For the strictest policies, pin a full
 commit SHA.
 
@@ -30,7 +30,7 @@ steps:
     with:
       role-to-assume: ${{ vars.MIROPS_ROLE_ARN }}  # s3:GetObject on the report
       aws-region: us-east-1
-  - uses: miropshq/mirops-action@v0.1.0
+  - uses: miropshq/mirops-action@v0.1.1
     with:
       source: s3://my-reports/prod/default.mirops
       file: deploy/
@@ -51,7 +51,7 @@ steps:
       client-id: ${{ vars.AZURE_CLIENT_ID }}       # Storage Blob Data Reader on the report
       tenant-id: ${{ vars.AZURE_TENANT_ID }}
       subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-  - uses: miropshq/mirops-action@v0.1.0
+  - uses: miropshq/mirops-action@v0.1.1
     with:
       source: azure://myaccount/reports/default.mirops
       file: deploy/
@@ -59,7 +59,17 @@ steps:
       enforce: true
 ```
 
-When a check blocks, the step fails, each `✗ BLOCK` shows as an annotation on the pull request, and the scan output lands in the job summary.
+## What you see in a run
+
+| The scan | The step | Annotations (on the run and the pull request) | Job summary |
+| --- | --- | --- | --- |
+| passes (exit `0`) | ✅ passes | — | ✅ passed, with the scan output |
+| blocks a change, with `enforce` (exit `1`) | ❌ fails | one **error** per `✗ BLOCK` | ❌ blocked, with the scan output |
+| finds a `✗ BLOCK` without `enforce` (exit `0`) | ✅ passes | one **warning** per `✗ BLOCK` | ✅ passed, with the scan output |
+| can't evaluate (exit `2`) — a stale or unreachable report, an unknown namespace, a chart that wasn't rendered | ❌ fails | one **error** with the reason | ⚠️ couldn't evaluate, with the scan output |
+
+When the step fails, its last line says why — for example *mirops scan exited 2: it couldn't evaluate the change* —
+and the annotation carries the CLI's reason, such as *the mirror report is 766h35m0s old (--max-mirror-age 1h0m0s)*.
 
 ## The impact stage
 
@@ -78,7 +88,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.MIROPS_ROLE_ARN }}   # s3:GetObject on the report
           aws-region: us-east-1
-      - uses: miropshq/mirops-action@v0.1.0
+      - uses: miropshq/mirops-action@v0.1.1
         with:
           source: s3://my-reports/prod/default.mirops
           file: deploy/
@@ -118,7 +128,7 @@ On a runner that runs in AWS (EC2, or EKS with IRSA or Pod Identity) or in Azure
 - run: helm template payments ./chart > rendered.yaml
 # or: kustomize build overlays/prod > rendered.yaml
 # or: terraform show -json plan.out > rendered.json
-- uses: miropshq/mirops-action@v0.1.0
+- uses: miropshq/mirops-action@v0.1.1
   with:
     source: s3://my-reports/prod/default.mirops
     file: rendered.yaml
@@ -129,7 +139,7 @@ On a runner that runs in AWS (EC2, or EKS with IRSA or Pod Identity) or in Azure
 Or install only and pipe it yourself:
 
 ```yaml
-- uses: miropshq/mirops-action@v0.1.0
+- uses: miropshq/mirops-action@v0.1.1
   with:
     install-only: true
 - run: helm template payments ./chart | mirops scan -f - -n payments --enforce
@@ -142,7 +152,7 @@ Or install only and pipe it yourself:
 With upgrade analysis on in the operator, gate a Kubernetes upgrade on its verdict:
 
 ```yaml
-- uses: miropshq/mirops-action@v0.1.0
+- uses: miropshq/mirops-action@v0.1.1
   with:
     source: s3://my-reports/prod/default.mirops
     upgrade: true
