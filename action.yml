@@ -86,9 +86,9 @@ runs:
         IN_SUMMARY: ${{ inputs.summary }}
       run: bash "$GITHUB_ACTION_PATH/scripts/scan.sh"
 
-    - name: Fail when the scan didn't pass
+    - name: mirops result
       if: inputs.install-only != 'true' && steps.scan.outputs.exit-code != '0'
       shell: bash
       env:
         RC: ${{ steps.scan.outputs.exit-code }}
-      run: exit "${RC:-2}"
+      run: bash "$GITHUB_ACTION_PATH/scripts/result.sh"

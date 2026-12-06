@@ -27,9 +27,10 @@ A composite action — no container, no build step:
 
 | File | What it does |
 | --- | --- |
-| `action.yml` | Inputs, outputs and the three steps: install, scan, fail on a non-zero exit code. |
+| `action.yml` | Inputs, outputs and the three steps: install, scan, and the result. |
 | `scripts/install.sh` | Downloads the CLI for the runner, checks it against `checksums.txt`, adds it to the `PATH`. |
-| `scripts/scan.sh` | Runs `mirops scan`, writes the job summary and one annotation per `✗ BLOCK`, records the exit code. |
+| `scripts/scan.sh` | Runs `mirops scan`, writes the job summary and one annotation per `✗ BLOCK` (or the reason it couldn't evaluate), records the exit code. |
+| `scripts/result.sh` | Ends the action with the scan's exit code and a one-line reason. |
 | `test/fixtures/` | A real ClusterMirror report from minikube and two changes: one that breaks something, one that doesn't. |
 
 ```bash
