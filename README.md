@@ -198,6 +198,16 @@ Exit `2` — an unreachable or stale report, an unknown namespace, a chart that 
 
 Linux (x64, ARM64), macOS (x64, ARM64) and Windows (x64). The scan steps use `bash`, which every GitHub-hosted runner has.
 
+## Privacy
+
+The action collects no data and sends nothing to Mirops or anyone else. On the runner it:
+
+- downloads the mirops CLI from the [mirops-cli releases](https://github.com/miropshq/mirops-cli/releases) on GitHub and checks it against the release's `checksums.txt`;
+- reads your ClusterMirror report — and the UpgradeAnalysis report, with `upgrade` — from the `source` you give it, with the job's own credentials;
+- writes only to the job: its log, its summary, the annotations and the step's outputs.
+
+The scan output names workloads, namespaces and volumes from your cluster; on a public repository, run logs are public. See [SECURITY.md](SECURITY.md) for credentials and pinning.
+
 ## More
 
 - [Check a deploy against the mirror](https://docs.mirops.com/guides/getting-started/check-a-deploy) — a full pipeline, with and without `--enforce`
