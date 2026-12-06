@@ -1,16 +1,60 @@
 # mirops-action
 
+[![Release](https://img.shields.io/github/v/release/miropshq/mirops-action)](https://github.com/miropshq/mirops-action/releases/latest)
+[![Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 Check a deploy against the live mirror of your Kubernetes cluster, in GitHub Actions — and block it when it would break something running.
 
 The action installs the [mirops CLI](https://github.com/miropshq/mirops-cli) (checksum verified) and runs `mirops scan` with the inputs you give it. All the logic is the CLI's: it reads the [ClusterMirror](https://github.com/miropshq/mirops) report the operator publishes, lays your change over it, and fails the step only when the change would break something. It never talks to the cluster.
 
+## Usage
+
+The current version is **v0.1.0**. The examples pin it, `@v0.1.0`. To get every new v0 release without
+touching your workflow, use `@v0` instead — it moves to each one. For the strictest policies, pin a full
+commit SHA.
+
+The report can live in Amazon S3 or Azure Blob Storage; the job reads it with its own credentials,
+through OIDC — no stored keys.
+
+**Amazon S3**
+
 ```yaml
-- uses: miropshq/mirops-action@v0
-  with:
-    source: s3://my-reports/prod/default.mirops
-    file: deploy/
-    namespace: payments
-    enforce: true
+permissions:
+  contents: read
+  id-token: write                                  # OIDC
+steps:
+  - uses: actions/checkout@v4
+  - uses: aws-actions/configure-aws-credentials@v4
+    with:
+      role-to-assume: ${{ vars.MIROPS_ROLE_ARN }}  # s3:GetObject on the report
+      aws-region: us-east-1
+  - uses: miropshq/mirops-action@v0.1.0
+    with:
+      source: s3://my-reports/prod/default.mirops
+      file: deploy/
+      namespace: payments
+      enforce: true
+```
+
+**Azure Blob Storage**
+
+```yaml
+permissions:
+  contents: read
+  id-token: write                                  # OIDC
+steps:
+  - uses: actions/checkout@v4
+  - uses: azure/login@v2
+    with:
+      client-id: ${{ vars.AZURE_CLIENT_ID }}       # Storage Blob Data Reader on the report
+      tenant-id: ${{ vars.AZURE_TENANT_ID }}
+      subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  - uses: miropshq/mirops-action@v0.1.0
+    with:
+      source: azure://myaccount/reports/default.mirops
+      file: deploy/
+      namespace: payments
+      enforce: true
 ```
 
 When a check blocks, the step fails, each `✗ BLOCK` shows as an annotation on the pull request, and the scan output lands in the job summary.
@@ -32,7 +76,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.MIROPS_ROLE_ARN }}   # s3:GetObject on the report
           aws-region: us-east-1
-      - uses: miropshq/mirops-action@v0
+      - uses: miropshq/mirops-action@v0.1.0
         with:
           source: s3://my-reports/prod/default.mirops
           file: deploy/
@@ -60,26 +104,6 @@ Without `enforce`, the same step reports what it finds and never fails — a goo
 | `http(s)://…` | `http://mirops-reports.mirops:8084/reports/default.mirops?kind=ClusterMirror` | None — the operator's report service, reachable only from a runner inside the cluster. |
 | a path | `./default.mirops` | None — a report an earlier step downloaded. |
 
-### Azure with OIDC
-
-```yaml
-permissions:
-  contents: read
-  id-token: write
-steps:
-  - uses: actions/checkout@v4
-  - uses: azure/login@v2
-    with:
-      client-id: ${{ vars.AZURE_CLIENT_ID }}
-      tenant-id: ${{ vars.AZURE_TENANT_ID }}
-      subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-  - uses: miropshq/mirops-action@v0
-    with:
-      source: azure://myaccount/reports/default.mirops
-      file: deploy/
-      enforce: true
-```
-
 ### Self-hosted runner in the cloud
 
 On a runner that runs in AWS (EC2, or EKS with IRSA or Pod Identity) or in Azure (a VM with a managed identity, or AKS with workload identity), no login step is needed — the SDK picks up the machine's or the pod's identity. With more than one user-assigned identity on an Azure VM, set `AZURE_CLIENT_ID` to the one to use.
@@ -92,7 +116,7 @@ On a runner that runs in AWS (EC2, or EKS with IRSA or Pod Identity) or in Azure
 - run: helm template payments ./chart > rendered.yaml
 # or: kustomize build overlays/prod > rendered.yaml
 # or: terraform show -json plan.out > rendered.json
-- uses: miropshq/mirops-action@v0
+- uses: miropshq/mirops-action@v0.1.0
   with:
     source: s3://my-reports/prod/default.mirops
     file: rendered.yaml
@@ -103,7 +127,7 @@ On a runner that runs in AWS (EC2, or EKS with IRSA or Pod Identity) or in Azure
 Or install only and pipe it yourself:
 
 ```yaml
-- uses: miropshq/mirops-action@v0
+- uses: miropshq/mirops-action@v0.1.0
   with:
     install-only: true
 - run: helm template payments ./chart | mirops scan -f - -n payments --enforce
@@ -116,7 +140,7 @@ Or install only and pipe it yourself:
 With upgrade analysis on in the operator, gate a Kubernetes upgrade on its verdict:
 
 ```yaml
-- uses: miropshq/mirops-action@v0
+- uses: miropshq/mirops-action@v0.1.0
   with:
     source: s3://my-reports/prod/default.mirops
     upgrade: true
