@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/miropshq/mirops-action/main/docs/images/mirops-logo.png" alt="Mirops" width="360" />
+  <img src="https://raw.githubusercontent.com/miropshq/mirops-action/main/docs/images/mirops-logo.png" alt="Mirops" width="160" />
 </p>
 
 # Mirops GitHub Action
