@@ -120,6 +120,42 @@ Without `enforce`, the same step reports what it finds and never fails — a goo
 | `http(s)://…` | `http://mirops-reports.mirops:8084/reports/default.mirops?kind=ClusterMirror` | None — the operator's report service, reachable only from a runner inside the cluster. |
 | a path | `./default.mirops` | None — a report an earlier step downloaded. |
 
+### Stored keys, when OIDC isn't an option
+
+OIDC is the safer choice — nothing long-lived to store or rotate. When it isn't available, the same SDK chains read keys from environment variables: set them on the step, from GitHub secrets.
+
+**AWS access keys** — an IAM user (or keys) with `s3:GetObject` on the report:
+
+```yaml
+- uses: miropshq/mirops-action@v0.1.2
+  env:
+    AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+    AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+    AWS_REGION: us-east-1
+  with:
+    source: s3://my-reports/prod/default.mirops
+    file: deploy/
+    enforce: true
+```
+
+Temporary keys also need `AWS_SESSION_TOKEN`.
+
+**Azure service principal with a client secret** — with *Storage Blob Data Reader* on the report:
+
+```yaml
+- uses: miropshq/mirops-action@v0.1.2
+  env:
+    AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+    AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+    AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+  with:
+    source: azure://myaccount/reports/default.mirops
+    file: deploy/
+    enforce: true
+```
+
+A certificate works too: `AZURE_CLIENT_CERTIFICATE_PATH` instead of `AZURE_CLIENT_SECRET`. A storage account key or a SAS token does **not** — the CLI authenticates with Microsoft Entra ID only.
+
 ### Self-hosted runner in the cloud
 
 On a runner that runs in AWS (EC2, or EKS with IRSA or Pod Identity) or in Azure (a VM with a managed identity, or AKS with workload identity), no login step is needed — the SDK picks up the machine's or the pod's identity. With more than one user-assigned identity on an Azure VM, set `AZURE_CLIENT_ID` to the one to use.
